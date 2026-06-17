@@ -131,7 +131,7 @@ export default function PainelReajustes() {
   const [erro,    setErro]    = useState(null);
 
   // Filtros
-  const [fMes,    setFMes]    = useState("Todos");
+  const [fMeses,  setFMeses]  = useState(new Set()); // vazio = todos
   const [fStatus, setFStatus] = useState("Todos");
   const [fTipo,   setFTipo]   = useState("Todos");
   const [busca,   setBusca]   = useState("");
@@ -149,13 +149,20 @@ export default function PainelReajustes() {
   }, []);
 
   // ── Meses disponíveis ────────────────────────────────────────────────────
-  const mesesDisp = ["Todos", ...ORDEM_MES.filter(m =>
-    data.some(r => r.mes === m)
-  )];
+  const mesesDisp = ORDEM_MES.filter(m => data.some(r => r.mes === m));
+
+  const toggleMes = m => {
+    setFMeses(prev => {
+      const next = new Set(prev);
+      if (next.has(m)) next.delete(m); else next.add(m);
+      return next;
+    });
+  };
+  const todosMeses = fMeses.size === 0;
 
   // ── Dados filtrados ──────────────────────────────────────────────────────
   const filtrado = data.filter(r => {
-    if (fMes    !== "Todos" && r.mes    !== fMes)    return false;
+    if (!todosMeses && !fMeses.has(r.mes))           return false;
     if (fStatus !== "Todos" && r.status !== fStatus) return false;
     if (fTipo   !== "Todos" && r.tipo   !== fTipo)   return false;
     if (busca && !r.grupo.toUpperCase().includes(busca.toUpperCase()) &&
@@ -165,10 +172,9 @@ export default function PainelReajustes() {
   });
 
   // ── Cards por tipo ───────────────────────────────────────────────────────
-  // Para os cards, usa somente o filtro de mês (ignora filtro de tipo/status)
-  const dadosParaCards = fMes === "Todos"
+  const dadosParaCards = todosMeses
     ? data
-    : data.filter(r => r.mes === fMes);
+    : data.filter(r => fMeses.has(r.mes));
 
   const buildCardTipo = tipo => {
     const rows = dadosParaCards.filter(r => r.tipo === tipo);
@@ -284,13 +290,42 @@ export default function PainelReajustes() {
                      style={{ display: "none" }} />
               <Card style={{ border: `2px dashed ${drag ? T.accent : T.border}`,
                              background: drag ? "#EFF6FF" : T.surface,
-                             padding: "80px 40px", textAlign: "center", transition: "all .2s" }}>
+                             padding: "60px 40px", textAlign: "center", transition: "all .2s" }}>
                 <div style={{ fontSize: 42, marginBottom: 16 }}>📊</div>
-                <div style={{ fontSize: 17, fontWeight: 600, marginBottom: 6 }}>
+                <div style={{ fontSize: 17, fontWeight: 600, marginBottom: 8 }}>
                   Arraste a planilha aqui
                 </div>
-                <div style={{ fontSize: 13, color: T.faint }}>
-                  Ou clique para selecionar
+                <div style={{ fontSize: 13, color: T.muted, marginBottom: 24 }}>
+                  Ou clique para selecionar o arquivo
+                </div>
+
+                {/* Passo a passo */}
+                <div style={{ display: "inline-flex", flexDirection: "column", gap: 10,
+                              textAlign: "left", background: "#F8FAFC",
+                              border: `1px solid ${T.border}`, borderRadius: 10,
+                              padding: "16px 20px", maxWidth: 400 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: T.faint,
+                                textTransform: "uppercase", letterSpacing: ".06em",
+                                marginBottom: 2 }}>
+                    Como acessar a planilha
+                  </div>
+                  {[
+                    { n: "1", texto: "Acesse o SharePoint da empresa" },
+                    { n: "2", texto: <>Localize o arquivo <strong>Reajustes_Contratos_2026_Gerencial.xlsx</strong></> },
+                    { n: "3", texto: "Baixe o arquivo para o seu computador" },
+                    { n: "4", texto: "Arraste aqui ou clique para selecionar" },
+                  ].map(({ n, texto }) => (
+                    <div key={n} style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+                      <div style={{ width: 20, height: 20, borderRadius: 99, background: T.accent,
+                                    color: "#fff", fontSize: 11, fontWeight: 700, flexShrink: 0,
+                                    display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        {n}
+                      </div>
+                      <span style={{ fontSize: 12, color: T.muted, lineHeight: 1.5, paddingTop: 2 }}>
+                        {texto}
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </Card>
             </label>
@@ -326,12 +361,14 @@ export default function PainelReajustes() {
 
                 <div style={{ width: 1, height: 24, background: T.border }} />
 
-                {/* Mês */}
+                {/* Mês — seleção múltipla */}
                 <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                   <span style={{ fontSize: 11, fontWeight: 600, color: T.faint }}>Mês</span>
+                  <FilterBtn label="Todos" active={todosMeses}
+                             color={T.accent} onClick={() => setFMeses(new Set())} />
                   {mesesDisp.map(m => (
-                    <FilterBtn key={m} label={m} active={fMes === m}
-                               color={T.accent} onClick={() => setFMes(m)} />
+                    <FilterBtn key={m} label={m} active={fMeses.has(m)}
+                               color={T.accent} onClick={() => toggleMes(m)} />
                   ))}
                 </div>
 
@@ -369,7 +406,7 @@ export default function PainelReajustes() {
             <div style={{ marginBottom: 8 }}>
               <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: ".08em",
                             textTransform: "uppercase", color: T.faint, marginBottom: 14 }}>
-                Visão geral {fMes !== "Todos" ? `— ${fMes}` : "— Todos os meses"}
+                Visão geral {!todosMeses ? `— ${[...fMeses].join(", ")}` : "— Todos os meses"}
               </div>
 
               <div style={{ display: "grid",
