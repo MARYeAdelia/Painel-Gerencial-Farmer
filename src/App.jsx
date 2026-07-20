@@ -39,9 +39,10 @@ const processRows = raw => {
     const tipo   = (get(r,"Tipo de Negócio","Tipo")||"").toString().trim() || "Reajuste";
     const status = (get(r,"Status Real","Status")||"").toString().trim() || "N/A";
     const mes    = (get(r,"Mês Vigência","MES")||"").toString().trim();
+    const farmer  = (get(r,"Responsável Farmer","FARMER")||).toString().trim();
     const info   = (get(r,"Informações")||"").toString().trim();
     if (!grupo || !cr) return null;
-    return { grupo, cr, descr, tipo, status, mes, info };
+    return { grupo, cr, descr, tipo, status, mes, info, farmer };
   }).filter(Boolean);
 };
 
@@ -58,6 +59,8 @@ export default function PainelGPS() {
   const [fTipo,   setFTipo]   = useState("Todos");
   const [busca,   setBusca]   = useState("");
   const [tooltip, setTooltip] = useState({ visible:false, text:"", x:0, y:0 });
+  const [aba,     setAba]     = useState("geral"); // "geral" | "grupos"
+  const [fFarmer, setFFarmer] = useState("Todos");
 
   const carregar = useCallback(async file => {
     setLoading(true);
@@ -68,12 +71,14 @@ export default function PainelGPS() {
 
   const mesesDisp  = ORDEM_MES.filter(m => data.some(r => r.mes === m));
   const todosMeses = fMeses.size === 0;
+  const farmersDisp = ["Todos", ...Array.from(new Set(data.map(r=>r.farmer).filter(Boolean))).sort()];
   const toggleMes  = m => setFMeses(prev => { const n=new Set(prev); n.has(m)?n.delete(m):n.add(m); return n; });
 
   const filtrado = data.filter(r => {
     if (!todosMeses && !fMeses.has(r.mes))           return false;
     if (fStatus !== "Todos" && r.status !== fStatus) return false;
     if (fTipo   !== "Todos" && r.tipo   !== fTipo)   return false;
+    if (fFarmer !== "Todos" && r.farmer !== fFarmer)           return false;
     if (busca && ![r.grupo,r.cr,r.descr].some(v=>v.toUpperCase().includes(busca.toUpperCase()))) return false;
     return true;
   });
@@ -159,6 +164,21 @@ export default function PainelGPS() {
             </div>
           </label>
         </div>
+
+        {/* ABAS */}
+        {arquivo && (
+          <div style={{display:"flex",gap:2,background:"rgba(255,255,255,.08)",borderRadius:10,padding:3}}>
+            {[["geral","Visão Geral"],["grupos","Por Grupo Cliente"]].map(([v,l])=>(
+              <button key={v} onClick={()=>setAba(v)} style={{
+                padding:"6px 18px",borderRadius:8,border:"none",cursor:"pointer",
+                fontFamily:"inherit",fontSize:12,fontWeight:600,transition:"all .15s",
+                background: aba===v ? "#fff" : "transparent",
+                color: aba===v ? DARK : "rgba(255,255,255,.6)",
+                boxShadow: aba===v ? "0 1px 3px rgba(0,0,0,.15)" : "none"
+              }}>{l}</button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div style={{padding:"20px 28px"}}>
@@ -412,6 +432,156 @@ export default function PainelGPS() {
             ))}
           </div>
         </>)}
+        {/* ── ABA: POR GRUPO CLIENTE ─────────────────────────────────────── */}
+        {arquivo && !loading && aba === "grupos" && (
+          <div>
+            {/* Filtros da aba grupos */}
+            <div style={{background:"#fff",borderRadius:12,padding:"12px 18px",
+                         marginBottom:20,display:"flex",gap:12,flexWrap:"wrap",alignItems:"center",
+                         boxShadow:"0 1px 3px rgba(0,0,0,.06)"}}>
+              <input value={busca} onChange={e=>setBusca(e.target.value)}
+                placeholder="Buscar cliente, CR ou descrição..."
+                style={{padding:"6px 12px",borderRadius:8,border:"1px solid #E2E8F0",
+                        fontSize:12,color:DARK,outline:"none",width:220,fontFamily:"inherit"}}/>
+              <div style={{width:1,height:22,background:"#E2E8F0"}}/>
+              <div style={{display:"flex",gap:5,alignItems:"center",flexWrap:"wrap"}}>
+                <span style={{fontSize:11,fontWeight:600,color:"#94A3B8"}}>Mês</span>
+                <Pill label="Todos" active={todosMeses} onClick={()=>setFMeses(new Set())}/>
+                {mesesDisp.map(m=><Pill key={m} label={m} active={fMeses.has(m)} onClick={()=>toggleMes(m)}/>)}
+              </div>
+              <div style={{width:1,height:22,background:"#E2E8F0"}}/>
+              <div style={{display:"flex",gap:5,alignItems:"center",flexWrap:"wrap"}}>
+                <span style={{fontSize:11,fontWeight:600,color:"#94A3B8"}}>Status</span>
+                {["Todos",...STATUS_LIST].map(s=>(
+                  <Pill key={s} label={s} active={fStatus===s} onClick={()=>setFStatus(s)}/>
+                ))}
+              </div>
+              <div style={{width:1,height:22,background:"#E2E8F0"}}/>
+              <div style={{display:"flex",gap:5,alignItems:"center",flexWrap:"wrap"}}>
+                <span style={{fontSize:11,fontWeight:600,color:"#94A3B8"}}>Tipo</span>
+                {["Todos",...TIPO_LIST].map(t=>(
+                  <Pill key={t} label={t} active={fTipo===t} onClick={()=>setFTipo(t)}/>
+                ))}
+              </div>
+              <div style={{width:1,height:22,background:"#E2E8F0"}}/>
+              <div style={{display:"flex",gap:5,alignItems:"center",flexWrap:"wrap"}}>
+                <span style={{fontSize:11,fontWeight:600,color:"#94A3B8"}}>Farmer</span>
+                {farmersDisp.map(f=>(
+                  <Pill key={f} label={f} active={fFarmer===f} onClick={()=>setFFarmer(f)}/>
+                ))}
+              </div>
+              <span style={{marginLeft:"auto",fontSize:12,color:"#94A3B8",whiteSpace:"nowrap"}}>
+                {filtrado.length} CRs · {grupos.length} grupos
+              </span>
+            </div>
+
+            {/* Tabela por grupo */}
+            <div style={{background:"#fff",borderRadius:14,overflow:"hidden",
+                         boxShadow:"0 1px 4px rgba(0,0,0,.07)"}}>
+              <div style={{background:DARK2,padding:"12px 20px",display:"flex",
+                           justifyContent:"space-between",alignItems:"center"}}>
+                <span style={{fontSize:12,fontWeight:700,color:"#fff",letterSpacing:".06em",
+                              textTransform:"uppercase"}}>Por Grupo Cliente</span>
+                <span style={{fontSize:11,color:"rgba(255,255,255,.5)"}}>
+                  Passe o cursor na linha para ver informações
+                </span>
+              </div>
+
+              {grupos.length === 0 ? (
+                <div style={{textAlign:"center",padding:"48px 0",color:"#94A3B8",fontSize:14}}>
+                  Nenhum CR encontrado.
+                </div>
+              ) : grupos.map(({g, crs}, gi) => (
+                <div key={g} style={{borderBottom: gi < grupos.length-1 ? "1px solid #F1F4F8" : "none"}}>
+                  {/* Cabeçalho do grupo */}
+                  <div style={{padding:"8px 20px",background:"#F8FAFC",
+                               display:"flex",alignItems:"center",justifyContent:"space-between",
+                               borderBottom:"1px solid #E2E8F0"}}>
+                    <div style={{display:"flex",alignItems:"center",gap:10}}>
+                      <span style={{fontSize:13,fontWeight:700,color:DARK}}>{g}</span>
+                      <span style={{fontSize:11,color:"#94A3B8"}}>{crs.length} CR{crs.length!==1?"s":""}</span>
+                    </div>
+                    <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                      {STATUS_LIST.map(s=>{
+                        const n=crs.filter(c=>c.status===s).length;
+                        if(!n) return null;
+                        const sc=STATUS_COR[s];
+                        return (
+                          <span key={s} style={{fontSize:11,fontWeight:600,padding:"1px 8px",
+                                                borderRadius:99,background:sc.bg,color:sc.text}}>
+                            {n} {s}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Linhas */}
+                  <table style={{width:"100%",borderCollapse:"collapse"}}>
+                    {gi === 0 && (
+                      <thead>
+                        <tr style={{background:DARK}}>
+                          {["CR","Descrição","Tipo de Negócio","Mês","Responsável Farmer","Status"].map((h,i)=>(
+                            <th key={h} style={{textAlign:i>1?"center":"left",padding:"9px 16px",
+                                               fontSize:11,color:"rgba(255,255,255,.6)",fontWeight:600,
+                                               whiteSpace:"nowrap",letterSpacing:".04em"}}>
+                              {h}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                    )}
+                    <tbody>
+                      {crs.map((cr, ci) => {
+                        const sc = STATUS_COR[cr.status] || STATUS_COR["N/A"];
+                        return (
+                          <tr key={ci}
+                              onMouseEnter={e=>showTip(e, cr.info)}
+                              onMouseMove={moveTip}
+                              onMouseLeave={hideTip}
+                              style={{background:ci%2===0?"#fff":"#FAFBFC",
+                                      borderTop:"1px solid #F1F4F8",
+                                      transition:"background .1s",
+                                      cursor:cr.info?"help":"default"}}
+                              onMouseOver={e=>{e.currentTarget.style.background="#EFF6FF";}}
+                              onMouseOut={e=>{e.currentTarget.style.background=ci%2===0?"#fff":"#FAFBFC";}}>
+                            <td style={{padding:"9px 16px",fontSize:12,color:"#64748B",
+                                        fontFamily:"monospace",whiteSpace:"nowrap"}}>{cr.cr}</td>
+                            <td style={{padding:"9px 16px",fontSize:12,color:DARK,maxWidth:340}}>
+                              <span style={{display:"block",overflow:"hidden",
+                                           textOverflow:"ellipsis",whiteSpace:"nowrap"}}>
+                                {cr.descr}
+                              </span>
+                            </td>
+                            <td style={{padding:"9px 16px",textAlign:"center",whiteSpace:"nowrap"}}>
+                              <span style={{fontSize:11,fontWeight:600,padding:"2px 10px",
+                                            borderRadius:99,background:"#F1F4F8",color:DARK}}>
+                                {cr.tipo}
+                              </span>
+                            </td>
+                            <td style={{padding:"9px 16px",textAlign:"center",fontSize:12,
+                                        color:"#64748B",whiteSpace:"nowrap"}}>{cr.mes}</td>
+                            <td style={{padding:"9px 16px",textAlign:"center",whiteSpace:"nowrap"}}>
+                              <span style={{fontSize:12,fontWeight:500,color:DARK}}>{cr.farmer||"—"}</span>
+                            </td>
+                            <td style={{padding:"9px 16px",textAlign:"center",whiteSpace:"nowrap"}}>
+                              <div style={{display:"inline-flex",alignItems:"center",gap:6}}>
+                                <div style={{width:8,height:8,borderRadius:99,
+                                             background:sc.dot,flexShrink:0}}/>
+                                <span style={{fontSize:12,fontWeight:500,color:sc.text}}>{cr.status}</span>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
       </div>
     </div>
   );
