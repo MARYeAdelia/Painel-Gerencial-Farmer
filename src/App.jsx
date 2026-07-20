@@ -87,7 +87,7 @@ const Pill = ({ label, active, onClick }) => (
 const InlineSelect = ({ value, options, colorMap, onChange }) => {
   const [open, setOpen] = useState(false);
   const [pos,  setPos]  = useState({ top:0, left:0 });
-  const triggerRef = React.useRef(null);
+  const triggerRef = useRef(null);
   const c = colorMap?.[value] || { dot:"#9CA3AF", text:"#6B7280", bg:"#F3F4F6" };
 
   const handleOpen = e => {
