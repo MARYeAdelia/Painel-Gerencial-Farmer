@@ -4,14 +4,15 @@ import * as XLSX from "xlsx";
 const ORDEM_MES = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho",
                    "Agosto","Setembro","Outubro","Novembro","Dezembro"];
 
-const STATUS_LIST = ["Concluído","Pendente Cliente","Pendente GPS","N/A"];
-const TIPO_LIST   = ["Reajuste","DT","Renovação"];
+const STATUS_LIST = ["Concluído","Pendente Cliente","Pendente GPS","N/A","Negócio Perdido"];
+const TIPO_LIST   = ["Reajuste","DT","Renovação","Negócio Perdido"];
 
 const STATUS_COR = {
   "Concluído":        { dot:"#16A34A", text:"#15803D", bg:"#DCFCE7" },
   "Pendente Cliente": { dot:"#D97706", text:"#B45309", bg:"#FEF9C3" },
   "Pendente GPS":     { dot:"#2563EB", text:"#1D4ED8", bg:"#DBEAFE" },
   "N/A":              { dot:"#9CA3AF", text:"#6B7280", bg:"#F3F4F6" },
+  "Negócio Perdido":  { dot:"#DC2626", text:"#B91C1C", bg:"#FEE2E2" },
 };
 
 const DARK  = "#1a2332";
@@ -151,7 +152,7 @@ export default function PainelGPS() {
   // Filtros globais
   const [fMeses,  setFMeses]  = useState(new Set());
   const [fFarmer, setFFarmer] = useState("Todos");
-  const [fStatus, setFStatus] = useState("Todos");
+  const [fStatus, setFStatus] = useState(new Set()); // vazio = todos
   const [fTipo,   setFTipo]   = useState("Todos");
   const [busca,   setBusca]   = useState("");
 
@@ -183,7 +184,7 @@ export default function PainelGPS() {
   const filtradoGlobal = data.filter(r => {
     if (!todosMeses && !fMeses.has(r.mes)) return false;
     if (fFarmer !== "Todos" && r.farmer !== fFarmer) return false;
-    if (fStatus !== "Todos" && r.status !== fStatus) return false;
+    if (fStatus.size > 0 && !fStatus.has(r.status)) return false;
     if (fTipo   !== "Todos" && r.tipo   !== fTipo)   return false;
     if (busca && ![r.grupo,r.cr,r.descr].some(v=>v.toUpperCase().includes(busca.toUpperCase()))) return false;
     return true;
@@ -349,8 +350,10 @@ export default function PainelGPS() {
             <div style={{width:1,height:22,background:"#E2E8F0"}}/>
             <div style={{display:"flex",gap:5,alignItems:"center",flexWrap:"wrap"}}>
               <span style={{fontSize:11,fontWeight:600,color:"#94A3B8"}}>Status</span>
-              {["Todos",...STATUS_LIST].map(s=>(
-                <Pill key={s} label={s} active={fStatus===s} onClick={()=>setFStatus(s)}/>
+              <Pill label="Todos" active={fStatus.size===0} onClick={()=>setFStatus(new Set())}/>
+              {STATUS_LIST.map(s=>(
+                <Pill key={s} label={s} active={fStatus.has(s)}
+                  onClick={()=>setFStatus(prev=>{const n=new Set(prev);n.has(s)?n.delete(s):n.add(s);return n;})}/>
               ))}
             </div>
             <div style={{width:1,height:22,background:"#E2E8F0"}}/>
