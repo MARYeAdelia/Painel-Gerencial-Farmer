@@ -151,10 +151,10 @@ export default function PainelGPS() {
   // Filtros globais
   const [fMeses,  setFMeses]  = useState(new Set());
   const [fFarmer, setFFarmer] = useState("Todos");
+  const [fStatus, setFStatus] = useState("Todos");
+  const [fTipo,   setFTipo]   = useState("Todos");
   const [busca,   setBusca]   = useState("");
 
-  // Filtros por grupo: { [grupo]: { status: Set, tipo: Set } }
-  const [fGrupos, setFGrupos] = useState({});
 
   const carregar = useCallback(async file => {
     setLoading(true);
@@ -162,7 +162,6 @@ export default function PainelGPS() {
       const rows = processRows(await parseExcel(file));
       setData(rows);
       setArquivo(file.name);
-      setFGrupos({});
     } catch(e) { console.error(e); }
     finally { setLoading(false); }
   }, []);
@@ -172,18 +171,6 @@ export default function PainelGPS() {
     setData(prev => prev.map(r =>
       r._id === id ? { ...r, [field]: value, _edited: true } : r
     ));
-  };
-
-  // ── Helpers de filtro por grupo ──────────────────────────────────────────
-  const getGrupoFilter = (grupo) => fGrupos[grupo] || { status: new Set(), tipo: new Set() };
-
-  const toggleGrupoFilter = (grupo, field, value) => {
-    setFGrupos(prev => {
-      const cur = prev[grupo] || { status: new Set(), tipo: new Set() };
-      const next = new Set(cur[field]);
-      next.has(value) ? next.delete(value) : next.add(value);
-      return { ...prev, [grupo]: { ...cur, [field]: next } };
-    });
   };
 
   // ── Dados ────────────────────────────────────────────────────────────────
@@ -196,6 +183,8 @@ export default function PainelGPS() {
   const filtradoGlobal = data.filter(r => {
     if (!todosMeses && !fMeses.has(r.mes)) return false;
     if (fFarmer !== "Todos" && r.farmer !== fFarmer) return false;
+    if (fStatus !== "Todos" && r.status !== fStatus) return false;
+    if (fTipo   !== "Todos" && r.tipo   !== fTipo)   return false;
     if (busca && ![r.grupo,r.cr,r.descr].some(v=>v.toUpperCase().includes(busca.toUpperCase()))) return false;
     return true;
   });
@@ -357,6 +346,20 @@ export default function PainelGPS() {
                 <Pill key={f} label={f} active={fFarmer===f} onClick={()=>setFFarmer(f)}/>
               ))}
             </div>
+            <div style={{width:1,height:22,background:"#E2E8F0"}}/>
+            <div style={{display:"flex",gap:5,alignItems:"center",flexWrap:"wrap"}}>
+              <span style={{fontSize:11,fontWeight:600,color:"#94A3B8"}}>Status</span>
+              {["Todos",...STATUS_LIST].map(s=>(
+                <Pill key={s} label={s} active={fStatus===s} onClick={()=>setFStatus(s)}/>
+              ))}
+            </div>
+            <div style={{width:1,height:22,background:"#E2E8F0"}}/>
+            <div style={{display:"flex",gap:5,alignItems:"center",flexWrap:"wrap"}}>
+              <span style={{fontSize:11,fontWeight:600,color:"#94A3B8"}}>Tipo</span>
+              {["Todos",...TIPO_LIST].map(t=>(
+                <Pill key={t} label={t} active={fTipo===t} onClick={()=>setFTipo(t)}/>
+              ))}
+            </div>
             <span style={{marginLeft:"auto",fontSize:12,color:"#94A3B8",whiteSpace:"nowrap"}}>
               {filtradoGlobal.length} CRs · {grupos.length} grupos
             </span>
@@ -437,14 +440,7 @@ export default function PainelGPS() {
               </div>
             )}
             {grupos.map(({g, crs})=>{
-              const gf = getGrupoFilter(g);
-              const todosSt = gf.status.size===0;
-              const todosTp = gf.tipo.size===0;
-              const crsFilt = crs.filter(r=>{
-                if(!todosSt && !gf.status.has(r.status)) return false;
-                if(!todosTp && !gf.tipo.has(r.tipo))    return false;
-                return true;
-              });
+              const crsFilt = crs;
               const nEdit = crs.filter(r=>r._edited).length;
 
               return (
@@ -452,76 +448,32 @@ export default function PainelGPS() {
                                      boxShadow:"0 1px 4px rgba(0,0,0,.07)"}}>
 
                   {/* CABEÇALHO DO GRUPO */}
-                  <div style={{background:DARK2,padding:"12px 18px"}}>
-                    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",
-                                 flexWrap:"wrap",gap:10,marginBottom:10}}>
-                      <div style={{display:"flex",alignItems:"center",gap:10}}>
-                        <span style={{fontSize:14,fontWeight:700,color:"#fff"}}>{g}</span>
-                        <span style={{fontSize:11,color:"rgba(255,255,255,.4)"}}>
-                          {crsFilt.length}/{crs.length} CR{crs.length!==1?"s":""}
+                  <div style={{background:DARK2,padding:"12px 18px",display:"flex",
+                               alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:10}}>
+                    <div style={{display:"flex",alignItems:"center",gap:10}}>
+                      <span style={{fontSize:14,fontWeight:700,color:"#fff"}}>{g}</span>
+                      <span style={{fontSize:11,color:"rgba(255,255,255,.4)"}}>
+                        {crs.length} CR{crs.length!==1?"s":""}
+                      </span>
+                      {nEdit>0 && (
+                        <span style={{fontSize:10,background:"#F59E0B",color:"#fff",
+                                      padding:"1px 7px",borderRadius:99,fontWeight:600}}>
+                          {nEdit} editado{nEdit!==1?"s":""}
                         </span>
-                        {nEdit>0 && (
-                          <span style={{fontSize:10,background:"#F59E0B",color:"#fff",
-                                        padding:"1px 7px",borderRadius:99,fontWeight:600}}>
-                            {nEdit} editado{nEdit!==1?"s":""}
-                          </span>
-                        )}
-                      </div>
-                      {/* Mini status badges */}
-                      <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
-                        {STATUS_LIST.map(s=>{
-                          const n=crs.filter(c=>c.status===s).length;
-                          if(!n) return null;
-                          const sc=STATUS_COR[s];
-                          return (
-                            <span key={s} style={{fontSize:10,fontWeight:600,padding:"1px 8px",
-                                                  borderRadius:99,background:sc.bg,color:sc.text}}>
-                              {n} {s}
-                            </span>
-                          );
-                        })}
-                      </div>
+                      )}
                     </div>
-
-                    {/* FILTROS DO GRUPO */}
-                    <div style={{display:"flex",gap:12,flexWrap:"wrap",alignItems:"center"}}>
-                      <div style={{display:"flex",gap:4,alignItems:"center",flexWrap:"wrap"}}>
-                        <span style={{fontSize:10,fontWeight:600,color:"rgba(255,255,255,.4)",
-                                      textTransform:"uppercase",letterSpacing:".06em"}}>Status</span>
-                        <button onClick={()=>setFGrupos(p=>({...p,[g]:{...getGrupoFilter(g),status:new Set()}}))}
-                          style={{padding:"2px 10px",borderRadius:99,border:"none",cursor:"pointer",
-                                  fontFamily:"inherit",fontSize:11,fontWeight:500,
-                                  background:todosSt?"rgba(255,255,255,.9)":"rgba(255,255,255,.12)",
-                                  color:todosSt?DARK:"rgba(255,255,255,.7)"}}>Todos</button>
-                        {STATUS_LIST.map(s=>(
-                          <button key={s} onClick={()=>toggleGrupoFilter(g,"status",s)}
-                            style={{padding:"2px 10px",borderRadius:99,border:"none",cursor:"pointer",
-                                    fontFamily:"inherit",fontSize:11,fontWeight:500,transition:"all .15s",
-                                    background:gf.status.has(s)?"rgba(255,255,255,.9)":"rgba(255,255,255,.12)",
-                                    color:gf.status.has(s)?DARK:"rgba(255,255,255,.7)"}}>
-                            {s}
-                          </button>
-                        ))}
-                      </div>
-                      <div style={{width:1,height:18,background:"rgba(255,255,255,.15)"}}/>
-                      <div style={{display:"flex",gap:4,alignItems:"center",flexWrap:"wrap"}}>
-                        <span style={{fontSize:10,fontWeight:600,color:"rgba(255,255,255,.4)",
-                                      textTransform:"uppercase",letterSpacing:".06em"}}>Tipo</span>
-                        <button onClick={()=>setFGrupos(p=>({...p,[g]:{...getGrupoFilter(g),tipo:new Set()}}))}
-                          style={{padding:"2px 10px",borderRadius:99,border:"none",cursor:"pointer",
-                                  fontFamily:"inherit",fontSize:11,fontWeight:500,
-                                  background:todosTp?"rgba(255,255,255,.9)":"rgba(255,255,255,.12)",
-                                  color:todosTp?DARK:"rgba(255,255,255,.7)"}}>Todos</button>
-                        {TIPO_LIST.map(t=>(
-                          <button key={t} onClick={()=>toggleGrupoFilter(g,"tipo",t)}
-                            style={{padding:"2px 10px",borderRadius:99,border:"none",cursor:"pointer",
-                                    fontFamily:"inherit",fontSize:11,fontWeight:500,transition:"all .15s",
-                                    background:gf.tipo.has(t)?"rgba(255,255,255,.9)":"rgba(255,255,255,.12)",
-                                    color:gf.tipo.has(t)?DARK:"rgba(255,255,255,.7)"}}>
-                            {t}
-                          </button>
-                        ))}
-                      </div>
+                    <div style={{display:"flex",gap:5,flexWrap:"wrap"}}>
+                      {STATUS_LIST.map(s=>{
+                        const n=crs.filter(c=>c.status===s).length;
+                        if(!n) return null;
+                        const sc=STATUS_COR[s];
+                        return (
+                          <span key={s} style={{fontSize:11,fontWeight:600,padding:"2px 10px",
+                                                borderRadius:99,background:sc.bg,color:sc.text}}>
+                            {n} {s}
+                          </span>
+                        );
+                      })}
                     </div>
                   </div>
 
